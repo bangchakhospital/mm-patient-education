@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OB Patient Education + Satisfaction | Thai–Myanmar Version</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    :root { --ring: #2563eb; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", "Noto Sans Myanmar", "Myanmar Text", sans-serif; }
+    .myanmar { font-family: "Noto Sans Myanmar", "Myanmar Text", "Padauk", sans-serif; line-height: 1.9; }
+    .a4 { width: 210mm; min-height: 297mm; }
+    #printRoot { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { background: white !important; color: #000 !important; }
+      body * { visibility: hidden !important; }
+      #printRoot, #printRoot * { visibility: visible !important; }
+      #printRoot {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+      }
+      #printRoot .print-page { width: 100%; box-sizing: border-box; }
+      .no-print { display: none !important; }
+      .page-break { page-break-before: always; }
+      .shadow, .shadow-sm, .shadow-lg { box-shadow: none !important; }
+      .rounded-2xl, .rounded-xl { border-radius: 0 !important; }
+      table { break-inside: avoid; page-break-inside: avoid; }
+    }
+    .tab-active { background: #1d4ed8; color: white; }
+    .badge { display:inline-flex; align-items:center; gap:.25rem; padding:.15rem .55rem; border-radius:9999px; font-size:.75rem; font-weight:600; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+  <div class="max-w-7xl mx-auto p-4 md:p-6">
+    <header class="bg-white rounded-2xl shadow p-5 mb-5">
+      <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+        <div>
+          <div class="text-sm font-semibold text-blue-700">ANC + Labor Room Patient Communication System</div>
+          <h1 class="text-2xl md:text-3xl font-bold mt-1">ระบบให้ความรู้ ความพึงพอใจ และข้อร้องเรียน ภาษาไทย–พม่า</h1>
+          <p class="text-slate-600 mt-2">สำหรับคลินิกฝากครรภ์และห้องคลอด ใช้สื่อสารกับผู้รับบริการชาวพม่า พร้อมพิมพ์เอกสาร A4 และบันทึกหลักฐานในเครื่อง</p>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+          <button onclick="saveAll()" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700">บันทึก</button>
+          <button onclick="exportJSON()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Export JSON</button>
+          <label class="px-4 py-2 rounded-xl bg-slate-700 text-white hover:bg-slate-800 cursor-pointer">Import JSON<input type="file" class="hidden" accept="application/json" onchange="importJSON(event)"></label>
+          <button onclick="printCurrentDocument()" class="px-4 py-2 rounded-xl bg-amber-500 text-white hover:bg-amber-600">Print</button>
+        </div>
+      </div>
+      <div class="mt-4 grid md:grid-cols-4 gap-3 no-print">
+        <label class="block"><span class="text-xs text-slate-500">โรงพยาบาล</span><input id="hospitalName" class="w-full mt-1 border rounded-xl px-3 py-2" value="รพ.บางจาก"></label>
+        <label class="block"><span class="text-xs text-slate-500">จังหวัด</span><input id="province" class="w-full mt-1 border rounded-xl px-3 py-2" value="สมุทรปราการ"></label>
+        <label class="block"><span class="text-xs text-slate-500">หน่วยงาน</span><input id="unitName" class="w-full mt-1 border rounded-xl px-3 py-2" value="ANC / ห้องคลอด"></label>
+        <label class="block"><span class="text-xs text-slate-500">ผู้รับผิดชอบ</span><input id="ownerName" class="w-full mt-1 border rounded-xl px-3 py-2" placeholder="ชื่อผู้รับผิดชอบ"></label>
+      </div>
+      <div class="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
+        <b>หมายเหตุ:</b> ข้อความภาษาเมียนมาร์ในไฟล์นี้เป็นฉบับร่างเพื่อช่วยสื่อสารเบื้องต้น ควรให้ล่าม/เจ้าของภาษา/ทีมสาธารณสุขที่ใช้ภาษาเมียนมาร์ตรวจทานก่อนประกาศใช้จริง โดยเฉพาะเนื้อหา consent, สิทธิผู้ป่วย และคำแนะนำทางการแพทย์เฉพาะราย
+      </div>
+    </header>
+
+    <nav class="no-print bg-white rounded-2xl shadow p-2 mb-5 flex flex-wrap gap-2">
+      <button class="tab-btn tab-active px-4 py-2 rounded-xl" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="handouts" onclick="showTab('handouts')">สื่อสุขศึกษา</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="phrases" onclick="showTab('phrases')">Phrase Bank</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="counseling" onclick="showTab('counseling')">Counseling Log</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="satisfaction" onclick="showTab('satisfaction')">ความพึงพอใจ</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="complaints" onclick="showTab('complaints')">ข้อร้องเรียน</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="appointment" onclick="showTab('appointment')">ใบนัด/คำแนะนำ</button>
+      <button class="tab-btn px-4 py-2 rounded-xl" data-tab="settings" onclick="showTab('settings')">Settings</button>
+    </nav>
+
+    <main>
+      <section id="dashboard" class="tab-section">
+        <div class="grid md:grid-cols-4 gap-4 mb-5">
+          <div class="bg-white p-5 rounded-2xl shadow"><div class="text-slate-500 text-sm">Counseling records</div><div id="dashCounseling" class="text-3xl font-bold text-blue-700 mt-2">0</div></div>
+          <div class="bg-white p-5 rounded-2xl shadow"><div class="text-slate-500 text-sm">Satisfaction average</div><div id="dashSat" class="text-3xl font-bold text-emerald-700 mt-2">-</div></div>
+          <div class="bg-white p-5 rounded-2xl shadow"><div class="text-slate-500 text-sm">Complaints open</div><div id="dashOpen" class="text-3xl font-bold text-rose-700 mt-2">0</div></div>
+          <div class="bg-white p-5 rounded-2xl shadow"><div class="text-slate-500 text-sm">Handouts</div><div class="text-3xl font-bold text-violet-700 mt-2">8</div></div>
+        </div>
+        <div class="grid lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl shadow p-5">
+            <h2 class="font-bold text-xl mb-3">รายการที่ควรใช้กับผู้รับบริการชาวพม่า</h2>
+            <ul class="space-y-2 text-sm">
+              <li class="p-3 rounded-xl bg-slate-50 border">1. ใช้เอกสารไทย–พม่าในการให้คำแนะนำ ANC และอาการอันตราย</li>
+              <li class="p-3 rounded-xl bg-slate-50 border">2. บันทึก Counseling log ทุกครั้งที่ให้คำแนะนำสำคัญหรือมีล่ามช่วยสื่อสาร</li>
+              <li class="p-3 rounded-xl bg-slate-50 border">3. ใช้แบบประเมินความพึงพอใจภาษาเมียนมาร์หลังรับบริการ</li>
+              <li class="p-3 rounded-xl bg-slate-50 border">4. บันทึกข้อร้องเรียน/ข้อเสนอแนะ และแผนแก้ไข</li>
+              <li class="p-3 rounded-xl bg-slate-50 border">5. ให้ทีมทบทวนคำแปลทุก 6–12 เดือน หรือเมื่อมีการเปลี่ยนแนวทาง</li>
+            </ul>
+          </div>
+          <div class="bg-white rounded-2xl shadow p-5">
+            <h2 class="font-bold text-xl mb-3">Evidence ที่ใช้ประกอบแฟ้มมาตรฐาน</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border">
+                <thead class="bg-slate-100"><tr><th class="p-2 border text-left">หลักฐาน</th><th class="p-2 border text-left">แฟ้มที่เกี่ยวข้อง</th></tr></thead>
+                <tbody>
+                  <tr><td class="p-2 border">Handout ไทย–พม่า</td><td class="p-2 border">ผู้ใช้บริการ / สิทธิผู้ป่วย / Patient Experience</td></tr>
+                  <tr><td class="p-2 border">Counseling Log</td><td class="p-2 border">Nursing Record / Education / Consent</td></tr>
+                  <tr><td class="p-2 border">Satisfaction Survey</td><td class="p-2 border">KPI / CQI / Stakeholder</td></tr>
+                  <tr><td class="p-2 border">Complaint Log</td><td class="p-2 border">Risk / Patient Safety / CAPA</td></tr>
+                  <tr><td class="p-2 border">Phrase Bank</td><td class="p-2 border">Communication / Access / Equity</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="handouts" class="tab-section hidden">
+        <div class="bg-white rounded-2xl shadow p-5 mb-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">สื่อสุขศึกษาไทย–พม่า</h2>
+              <p class="text-slate-600 text-sm">เลือกหัวข้อเพื่อดู/พิมพ์เอกสารให้ผู้รับบริการ</p>
+            </div>
+            <div class="flex flex-wrap gap-2 no-print"><select id="handoutSelect" class="border rounded-xl px-3 py-2" onchange="renderHandout()"></select><button onclick="printHandout()" class="px-4 py-2 rounded-xl bg-amber-500 text-white hover:bg-amber-600">พิมพ์หัวข้อนี้</button></div>
+          </div>
+        </div>
+        <div id="handoutPreview" class="bg-white rounded-2xl shadow p-5 print-area"></div>
+      </section>
+
+      <section id="phrases" class="tab-section hidden">
+        <div class="bg-white rounded-2xl shadow p-5 mb-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold">Phrase Bank ไทย–พม่า</h2>
+              <p class="text-slate-600 text-sm">ประโยคสั้น ๆ สำหรับสื่อสารที่จุดบริการ</p>
+            </div>
+            <input id="phraseSearch" oninput="renderPhrases()" class="border rounded-xl px-3 py-2" placeholder="ค้นหา...">
+          </div>
+        </div>
+        <div id="phraseList" class="grid lg:grid-cols-2 gap-4"></div>
+      </section>
+
+      <section id="counseling" class="tab-section hidden">
+        <div class="grid lg:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl shadow p-5 lg:col-span-1">
+            <h2 class="text-xl font-bold mb-3">บันทึก Counseling</h2>
+            <div class="space-y-3">
+              <input id="c_hn" class="w-full border rounded-xl px-3 py-2" placeholder="HN / เลขประจำตัว">
+              <input id="c_name" class="w-full border rounded-xl px-3 py-2" placeholder="ชื่อผู้รับบริการ">
+              <select id="c_unit" class="w-full border rounded-xl px-3 py-2"><option>ANC</option><option>ห้องคลอด</option><option>หลังคลอด</option><option>Refer</option></select>
+              <select id="c_topic" class="w-full border rounded-xl px-3 py-2"></select>
+              <textarea id="c_detail" class="w-full border rounded-xl px-3 py-2" rows="3" placeholder="รายละเอียด/ประเด็นที่ให้คำแนะนำ"></textarea>
+              <select id="c_method" class="w-full border rounded-xl px-3 py-2"><option>ใช้เอกสารไทย–พม่า</option><option>มีล่ามช่วยสื่อสาร</option><option>ญาติช่วยแปล</option><option>เจ้าหน้าที่สื่อสารภาษาเมียนมาร์</option></select>
+              <input id="c_staff" class="w-full border rounded-xl px-3 py-2" placeholder="ผู้ให้คำแนะนำ">
+              <textarea id="c_eval" class="w-full border rounded-xl px-3 py-2" rows="2" placeholder="ประเมินความเข้าใจ/teach back"></textarea>
+              <button onclick="addCounseling()" class="w-full py-2 rounded-xl bg-blue-600 text-white">เพิ่มบันทึก</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl shadow p-5 lg:col-span-2">
+            <div class="flex justify-between items-center mb-3">
+              <h2 class="text-xl font-bold">ทะเบียน Counseling</h2>
+              <button onclick="exportCSV('counseling')" class="px-3 py-2 bg-slate-800 text-white rounded-xl no-print">Export CSV</button>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-sm border" id="counselingTable"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="satisfaction" class="tab-section hidden">
+        <div class="grid lg:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl shadow p-5">
+            <h2 class="text-xl font-bold mb-3">แบบประเมินความพึงพอใจ</h2>
+            <div class="space-y-3">
+              <input id="s_date" type="date" class="w-full border rounded-xl px-3 py-2">
+              <select id="s_unit" class="w-full border rounded-xl px-3 py-2"><option>ANC</option><option>ห้องคลอด</option><option>หลังคลอด</option></select>
+              <input id="s_lang" class="w-full border rounded-xl px-3 py-2" value="Myanmar/Burmese">
+              <div id="satQuestions" class="space-y-3"></div>
+              <textarea id="s_comment" class="w-full border rounded-xl px-3 py-2" rows="3" placeholder="ข้อเสนอแนะ / မှတ်ချက်"></textarea>
+              <button onclick="addSatisfaction()" class="w-full py-2 rounded-xl bg-emerald-600 text-white">บันทึกแบบประเมิน</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl shadow p-5 lg:col-span-2">
+            <div class="flex justify-between items-center mb-3"><h2 class="text-xl font-bold">ผลความพึงพอใจ</h2><button onclick="exportCSV('satisfaction')" class="px-3 py-2 bg-slate-800 text-white rounded-xl no-print">Export CSV</button></div>
+            <div class="grid md:grid-cols-3 gap-3 mb-4">
+              <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-sm text-emerald-700">จำนวนแบบ</div><div id="satCount" class="text-2xl font-bold">0</div></div>
+              <div class="p-4 rounded-xl bg-blue-50 border border-blue-200"><div class="text-sm text-blue-700">คะแนนเฉลี่ย</div><div id="satAvg" class="text-2xl font-bold">-</div></div>
+              <div class="p-4 rounded-xl bg-violet-50 border border-violet-200"><div class="text-sm text-violet-700">% ≥ 4 คะแนน</div><div id="satGood" class="text-2xl font-bold">-</div></div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-sm border" id="satTable"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="complaints" class="tab-section hidden">
+        <div class="grid lg:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl shadow p-5">
+            <h2 class="text-xl font-bold mb-3">Complaint / Suggestion Log</h2>
+            <div class="space-y-3">
+              <input id="p_date" type="date" class="w-full border rounded-xl px-3 py-2">
+              <select id="p_type" class="w-full border rounded-xl px-3 py-2"><option>Complaint</option><option>Suggestion</option><option>Compliment</option></select>
+              <select id="p_unit" class="w-full border rounded-xl px-3 py-2"><option>ANC</option><option>ห้องคลอด</option><option>หลังคลอด</option></select>
+              <textarea id="p_detail" class="w-full border rounded-xl px-3 py-2" rows="3" placeholder="รายละเอียด"></textarea>
+              <select id="p_priority" class="w-full border rounded-xl px-3 py-2"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+              <input id="p_owner" class="w-full border rounded-xl px-3 py-2" placeholder="ผู้รับผิดชอบ">
+              <input id="p_due" type="date" class="w-full border rounded-xl px-3 py-2">
+              <select id="p_status" class="w-full border rounded-xl px-3 py-2"><option>Open</option><option>In progress</option><option>Closed</option></select>
+              <textarea id="p_action" class="w-full border rounded-xl px-3 py-2" rows="2" placeholder="การตอบสนอง/แผนแก้ไข"></textarea>
+              <button onclick="addComplaint()" class="w-full py-2 rounded-xl bg-rose-600 text-white">เพิ่มรายการ</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl shadow p-5 lg:col-span-2">
+            <div class="flex justify-between items-center mb-3"><h2 class="text-xl font-bold">ทะเบียนข้อร้องเรียน/ข้อเสนอแนะ</h2><button onclick="exportCSV('complaints')" class="px-3 py-2 bg-slate-800 text-white rounded-xl no-print">Export CSV</button></div>
+            <div class="overflow-x-auto"><table class="w-full text-sm border" id="complaintTable"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="appointment" class="tab-section hidden">
+        <div class="grid lg:grid-cols-3 gap-5">
+          <div class="bg-white rounded-2xl shadow p-5 no-print">
+            <h2 class="text-xl font-bold mb-3">สร้างใบนัด/คำแนะนำไทย–พม่า</h2>
+            <div class="space-y-3">
+              <input id="a_name" class="w-full border rounded-xl px-3 py-2" placeholder="ชื่อผู้รับบริการ">
+              <input id="a_hn" class="w-full border rounded-xl px-3 py-2" placeholder="HN">
+              <select id="a_unit" class="w-full border rounded-xl px-3 py-2"><option>ANC</option><option>ห้องคลอด</option><option>หลังคลอด</option></select>
+              <input id="a_date" type="date" class="w-full border rounded-xl px-3 py-2">
+              <input id="a_time" type="time" class="w-full border rounded-xl px-3 py-2">
+              <textarea id="a_note" class="w-full border rounded-xl px-3 py-2" rows="3" placeholder="หมายเหตุเพิ่มเติม"></textarea>
+              <button onclick="renderAppointment()" class="w-full py-2 rounded-xl bg-blue-600 text-white">สร้างเอกสาร</button>
+              <button onclick="printAppointment()" class="w-full py-2 rounded-xl bg-amber-500 text-white">พิมพ์ใบนัด</button>
+            </div>
+          </div>
+          <div id="appointmentPreview" class="bg-white rounded-2xl shadow p-6 lg:col-span-2 print-area"></div>
+        </div>
+      </section>
+
+      <section id="settings" class="tab-section hidden">
+        <div class="bg-white rounded-2xl shadow p-5">
+          <h2 class="text-xl font-bold mb-3">Settings / ปรับข้อความ</h2>
+          <p class="text-slate-600 mb-4">สามารถแก้ไขข้อความภาษาเมียนมาร์ใน Source code หรือ Export JSON เก็บข้อมูลบันทึกได้ ข้อความคงที่ใน handout ควรตรวจโดยล่ามก่อนใช้งานจริง</p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-slate-50 border">
+              <h3 class="font-bold mb-2">Footer เอกสาร</h3>
+              <textarea id="footerText" class="w-full border rounded-xl px-3 py-2" rows="3">รพ.บางจาก จ.สมุทรปราการ | เอกสารสื่อสารผู้รับบริการภาษาไทย–พม่า</textarea>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border">
+              <h3 class="font-bold mb-2">คำแนะนำการใช้งานจริง</h3>
+              <ol class="list-decimal pl-5 text-sm space-y-1">
+                <li>ให้ล่าม/เจ้าของภาษาตรวจทานคำแปล</li>
+                <li>พิมพ์ handout ที่ใช้บ่อยไว้ที่ ANC และห้องคลอด</li>
+                <li>บันทึก counseling log ทุกครั้งที่มีความเสี่ยงสูง/ต้องส่งต่อ/ต้อง consent</li>
+                <li>เก็บ satisfaction อย่างน้อยเดือนละ 20–30 ใบ หรือมากกว่าตามบริบท</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <section id="printRoot"></section>
+
+<script>
+const STORAGE_KEY = 'obPatientEduMyanmarV1';
+const today = new Date().toISOString().slice(0,10);
+let state = {
+  counseling: [], satisfaction: [], complaints: [],
+  settings: { hospitalName: 'รพ.บางจาก', province: 'สมุทรปราการ', unitName: 'ANC / ห้องคลอด', ownerName: '', footerText: 'รพ.บางจาก จ.สมุทรปราการ | เอกสารสื่อสารผู้รับบริการภาษาไทย–พม่า' }
+};
+
+const handouts = [
+  { id:'danger_pregnancy', titleTH:'อาการอันตรายระหว่างตั้งครรภ์', titleMY:'ကိုယ်ဝန်ဆောင်စဉ် အန္တရာယ်လက္ခဏာများ', unit:'ANC', points:[
+    ['เลือดออกทางช่องคลอด','မိန်းမကိုယ်မှ သွေးဆင်းခြင်း'],
+    ['ปวดศีรษะมาก ตาพร่ามัว จุกแน่นลิ้นปี่','ခေါင်းအလွန်ကိုက်ခြင်း၊ မျက်စိမှုန်ခြင်း၊ ရင်အောင့်/အပေါ်ဝမ်းဗိုက်နာခြင်း'],
+    ['หน้าบวม มือบวม หรือบวมมากผิดปกติ','မျက်နှာ/လက်များ ဖောင်းရောင်ခြင်း သို့မဟုတ် ဖောင်းရောင်ခြင်းများခြင်း'],
+    ['เด็กดิ้นน้อยลงหรือไม่ดิ้น','ကလေးလှုပ်ရှားမှု လျော့နည်းခြင်း သို့မဟုတ် မလှုပ်ခြင်း'],
+    ['มีน้ำเดินก่อนกำหนด','ရေမြှေးပေါက်ပြီး ရေယိုခြင်း'],
+    ['ไข้สูง หนาวสั่น หรือปวดท้องรุนแรง','အဖျားကြီးခြင်း၊ ချမ်းတုန်ခြင်း သို့မဟုတ် ဝမ်းဗိုက်အလွန်နာခြင်း'],
+    ['ชัก หมดสติ หายใจลำบาก','တက်ခြင်း၊ သတိလစ်ခြင်း၊ အသက်ရှူခက်ခြင်း']
+  ], adviceTH:'หากมีอาการเหล่านี้ ให้มาโรงพยาบาลทันที หรือโทรติดต่อหน่วยงานตามเบอร์ที่ได้รับ', adviceMY:'ဤလက္ခဏာများရှိပါက ဆေးရုံသို့ ချက်ချင်းလာပါ သို့မဟုတ် ပေးထားသော ဖုန်းနံပါတ်သို့ ဆက်သွယ်ပါ။' },
+  { id:'anc_visit', titleTH:'การฝากครรภ์และการมาตามนัด', titleMY:'ကိုယ်ဝန်ဆောင်စောင့်ရှောက်မှုနှင့် ချိန်းဆိုသည့်နေ့တွင် လာရောက်ခြင်း', unit:'ANC', points:[
+    ['ควรมาฝากครรภ์เร็ว ก่อนอายุครรภ์ 12 สัปดาห์','ကိုယ်ဝန် ၁၂ ပတ်မတိုင်မီ စောစောလာရောက်ฝากครรภ์သင့်ပါသည်'],
+    ['นำสมุดฝากครรภ์/สมุดแม่และเด็กมาทุกครั้ง','ကိုယ်ဝန်ဆောင်စာအုပ်/မိခင်နှင့်ကလေးကျန်းမာရေးစာအုပ်ကို အမြဲယူလာပါ'],
+    ['มาตรวจตามนัดเพื่อชั่งน้ำหนัก วัดความดัน ตรวจปัสสาวะ และติดตามลูกในครรภ์','ချိန်းဆိုသည့်အတိုင်းလာပြီး ကိုယ်အလေးချိန်၊ သွေးပေါင်ချိန်၊ ဆီးစစ်ခြင်းနှင့် ကလေးအခြေအနေ စစ်ဆေးပါ'],
+    ['หากมาไม่ได้ ให้โทรแจ้งและนัดใหม่','မလာနိုင်ပါက ဖုန်းဆက်အကြောင်းကြားပြီး ချိန်းဆိုမှုအသစ်ယူပါ']
+  ], adviceTH:'การมาตามนัดช่วยให้พบความเสี่ยงได้เร็วและดูแลแม่กับลูกได้ปลอดภัยขึ้น', adviceMY:'ချိန်းဆိုသည့်နေ့တွင်လာခြင်းသည် အန္တရာယ်ကို စောစောတွေ့ရှိနိုင်ပြီး မိခင်နှင့်ကလေးကို ပိုမိုဘေးကင်းစွာ စောင့်ရှောက်နိုင်စေသည်။' },
+  { id:'nutrition', titleTH:'โภชนาการและยาเสริมระหว่างตั้งครรภ์', titleMY:'ကိုယ်ဝန်ဆောင်စဉ် အာဟာရနှင့် ဖြည့်စွက်ဆေးများ', unit:'ANC', points:[
+    ['รับประทานอาหารครบ 5 หมู่ เน้นโปรตีน ผัก ผลไม้','အစားအစာအုပ်စု ၅ မျိုးလုံး စားပါ၊ အသားဓာတ်၊ ဟင်းသီးဟင်းရွက်၊ သစ်သီးများကို ဦးစားပေးပါ'],
+    ['รับประทานยาเสริมธาตุเหล็ก/โฟลิก/ไอโอดีนตามที่ได้รับ','ပေးထားသော သံဓာတ်/ဖောလစ်အက်ဆစ်/အိုင်အိုဒင်း ဆေးများကို သတ်မှတ်ချက်အတိုင်း သောက်ပါ'],
+    ['หลีกเลี่ยงสุรา บุหรี่ ยาเสพติด และยาที่ไม่ได้รับคำแนะนำ','အရက်၊ ဆေးလိပ်၊ မူးယစ်ဆေးဝါးနှင့် ဆရာဝန်မညွှန်ကြားသော ဆေးများကို ရှောင်ပါ'],
+    ['หากอาเจียนมาก กินไม่ได้ หรือเวียนศีรษะมาก ให้มาพบแพทย์','အန်ခြင်းများ၊ မစားနိုင်ခြင်း၊ မူးဝေခြင်းများပါက ဆေးရုံလာပါ']
+  ], adviceTH:'หากมีโรคประจำตัวหรือแพ้ยา ให้แจ้งเจ้าหน้าที่ทุกครั้ง', adviceMY:'ရောဂါအခံရှိပါက သို့မဟုတ် ဆေးမတည့်ပါက ဝန်ထမ်းအား အမြဲပြောပါ။' },
+  { id:'birth_preparation', titleTH:'การเตรียมตัวคลอด', titleMY:'မွေးဖွားရန် ကြိုတင်ပြင်ဆင်ခြင်း', unit:'ANC/LR', points:[
+    ['เตรียมบัตรประชาชน/เอกสารสิทธิ/สมุดฝากครรภ์','မှတ်ပုံတင်/အခွင့်အရေးစာရွက်စာတမ်း/ကိုယ်ဝန်ဆောင်စာအုပ် ပြင်ဆင်ပါ'],
+    ['เตรียมเสื้อผ้าแม่และทารก ผ้าอ้อม ของใช้จำเป็น','မိခင်နှင့်ကလေးအဝတ်အစား၊ ဒိုင်ပါ၊ လိုအပ်သောပစ္စည်းများ ပြင်ဆင်ပါ'],
+    ['รู้เส้นทางมาโรงพยาบาลและเบอร์โทรติดต่อ','ဆေးရုံသို့လာရန် လမ်းကြောင်းနှင့် ဖုန်းနံပါတ်ကို သိထားပါ'],
+    ['หากเจ็บครรภ์ถี่ น้ำเดิน เลือดออก หรือเด็กดิ้นน้อย ให้มาโรงพยาบาล','ဗိုက်နာတာစိပ်လာခြင်း၊ ရေယိုခြင်း၊ သွေးဆင်းခြင်း၊ ကလေးလှုပ်ရှားမှုနည်းခြင်းရှိပါက ဆေးရုံလာပါ']
+  ], adviceTH:'กรณีมีความเสี่ยงสูง อาจต้องส่งต่อหรือวางแผนคลอดที่โรงพยาบาลศักยภาพสูงกว่า', adviceMY:'အန္တရာယ်မြင့်သော ကိုယ်ဝန်ဖြစ်ပါက ပိုမိုအဆင့်မြင့်သော ဆေးရုံသို့ ပို့ဆောင်ရန် သို့မဟုတ် ထိုနေရာတွင် မွေးဖွားရန် စီစဉ်ရနိုင်ပါသည်။' },
+  { id:'labor_warning', titleTH:'เมื่อไรควรมาห้องคลอด', titleMY:'ဘယ်အချိန်တွင် မွေးဖွားခန်းသို့ လာရမည်နည်း', unit:'LR', points:[
+    ['เจ็บครรภ์สม่ำเสมอและถี่ขึ้น','ဗိုက်နာခြင်း ပုံမှန်ဖြစ်ပြီး ပိုစိပ်လာခြင်း'],
+    ['น้ำเดินหรือสงสัยน้ำเดิน','ရေယိုခြင်း သို့မဟုတ် ရေယိုသည်ဟု သံသယရှိခြင်း'],
+    ['มีเลือดออกทางช่องคลอด','မိန်းမကိုယ်မှ သွေးဆင်းခြင်း'],
+    ['ลูกดิ้นน้อยลง','ကလေးလှုပ်ရှားမှု လျော့နည်းခြင်း'],
+    ['ปวดศีรษะมาก ตาพร่ามัว ชัก หรือความดันสูง','ခေါင်းအလွန်ကိုက်ခြင်း၊ မျက်စိမှုန်ခြင်း၊ တက်ခြင်း သို့မဟုတ် သွေးပေါင်မြင့်ခြင်း'],
+    ['มีไข้หรือปวดท้องรุนแรง','အဖျားရှိခြင်း သို့မဟုတ် ဝမ်းဗိုက်အလွန်နာခြင်း']
+  ], adviceTH:'อย่ารอให้อาการรุนแรง หากไม่แน่ใจให้โทรถามหรือมาโรงพยาบาล', adviceMY:'လက္ခဏာပြင်းထန်သည့်အထိ မစောင့်ပါနှင့်။ မသေချာပါက ဖုန်းဆက်မေးမြန်းပါ သို့မဟုတ် ဆေးရုံလာပါ။' },
+  { id:'breastfeeding', titleTH:'การให้นมแม่', titleMY:'မိခင်နို့တိုက်ကျွေးခြင်း', unit:'Postpartum', points:[
+    ['เริ่มให้นมแม่เร็วที่สุดเมื่อแม่และลูกพร้อม','မိခင်နှင့်ကလေး အဆင်သင့်ဖြစ်သည်နှင့် မိခင်နို့စောစောတိုက်ပါ'],
+    ['ให้ลูกดูดบ่อยตามต้องการ','ကလေးလိုအပ်သည့်အတိုင်း မကြာခဏနို့တိုက်ပါ'],
+    ['สังเกตการอมหัวนมให้ลึกและถูกท่า','ကလေးသည် နို့သီးခေါင်းကို နက်နက်နှင့် မှန်ကန်စွာ စုပ်ယူနေမှုကို စောင့်ကြည့်ပါ'],
+    ['หากเต้านมคัด เจ็บหัวนม หรือลูกดูดไม่ได้ ให้แจ้งเจ้าหน้าที่','နို့အုံနာခြင်း၊ နို့သီးခေါင်းနာခြင်း သို့မဟုတ် ကလေးနို့မစုပ်နိုင်ပါက ဝန်ထမ်းအား ပြောပါ']
+  ], adviceTH:'นมแม่ช่วยสร้างภูมิคุ้มกันและเหมาะสมกับทารกมากที่สุด', adviceMY:'မိခင်နို့သည် ကလေးအတွက် အကောင်းဆုံးဖြစ်ပြီး ရောဂါကာကွယ်နိုင်စွမ်းကို ကူညီပေးသည်။' },
+  { id:'postpartum_warning', titleTH:'อาการอันตรายหลังคลอด', titleMY:'မွေးဖွားပြီးနောက် အန္တရာယ်လက္ခဏာများ', unit:'Postpartum', points:[
+    ['เลือดออกมาก ชุ่มผ้าอนามัยเร็ว หรือมีลิ่มเลือดมาก','သွေးအလွန်ဆင်းခြင်း၊ pad စိုစွတ်မြန်ခြင်း သို့မဟုတ် သွေးခဲများများဆင်းခြင်း'],
+    ['หน้ามืด ใจสั่น เหนื่อยมาก','မူးဝေခြင်း၊ နှလုံးခုန်မြန်ခြင်း၊ အလွန်ပင်ပန်းခြင်း'],
+    ['ไข้สูง น้ำคาวปลามีกลิ่นเหม็น','အဖျားကြီးခြင်း၊ မွေးဖွားပြီးထွက်သောအရည် အနံ့ဆိုးခြင်း'],
+    ['ปวดศีรษะมาก ตาพร่ามัว หรือชัก','ခေါင်းအလွန်ကိုက်ခြင်း၊ မျက်စိမှုန်ခြင်း သို့မဟုတ် တက်ခြင်း'],
+    ['แผลบวมแดง ปวดมาก หรือมีหนอง','ဒဏ်ရာနီရောင်ဖောင်းခြင်း၊ အလွန်နာခြင်း သို့မဟုတ် ပြည်ထွက်ခြင်း']
+  ], adviceTH:'หากมีอาการเหล่านี้ให้กลับมาโรงพยาบาลทันที', adviceMY:'ဤလက္ခဏာများရှိပါက ဆေးရုံသို့ ချက်ချင်းပြန်လာပါ။' },
+  { id:'rights_privacy', titleTH:'สิทธิผู้ป่วยและความเป็นส่วนตัว', titleMY:'လူနာအခွင့်အရေးနှင့် ကိုယ်ရေးကိုယ်တာလုံခြုံမှု', unit:'All', points:[
+    ['ท่านมีสิทธิได้รับข้อมูลเกี่ยวกับการดูแลและการรักษา','သင့်အား စောင့်ရှောက်မှုနှင့်ကုသမှုဆိုင်ရာ အချက်အလက်များ ရရှိခွင့်ရှိသည်'],
+    ['ท่านสามารถถามคำถามเมื่อไม่เข้าใจ','မနားလည်ပါက မေးခွန်းမေးနိုင်သည်'],
+    ['เจ้าหน้าที่จะเคารพความเป็นส่วนตัวขณะตรวจและคลอด','စစ်ဆေးခြင်းနှင့်မွေးဖွားစဉ် ဝန်ထမ်းများက ကိုယ်ရေးကိုယ်တာလုံခြုံမှုကို လေးစားမည်'],
+    ['หากมีข้อกังวลหรือข้อร้องเรียน สามารถแจ้งเจ้าหน้าที่ได้','စိုးရိမ်ချက် သို့မဟုတ် တိုင်ကြားချက်ရှိပါက ဝန်ထမ်းအား ပြောနိုင်သည်']
+  ], adviceTH:'หากต้องการล่ามหรือผู้ช่วยสื่อสาร กรุณาแจ้งเจ้าหน้าที่', adviceMY:'ဘာသာပြန်သူ သို့မဟုတ် ဆက်သွယ်ရေးအကူအညီလိုအပ်ပါက ဝန်ထမ်းအား ပြောပါ။' }
+];
+
+const phrases = [
+  ['กรุณาบอกชื่อและวันเกิดของคุณ','ကျေးဇူးပြု၍ သင့်အမည်နှင့် မွေးနေ့ကို ပြောပါ။','ลงทะเบียน/ระบุตัวตน'],
+  ['คุณตั้งครรภ์กี่เดือน/กี่สัปดาห์แล้ว','သင် ကိုယ်ဝန် ဘယ်နှစ်လ/ဘယ်နှစ်ပတ် ရှိပြီလဲ။','ANC'],
+  ['มีเลือดออกทางช่องคลอดไหม','မိန်းမကိုယ်မှ သွေးဆင်းပါသလား။','คัดกรองอาการ'],
+  ['มีน้ำเดินไหม','ရေယိုပါသလား။','ห้องคลอด'],
+  ['ลูกดิ้นปกติไหม','ကလေး ပုံမှန်လှုပ်ရှားပါသလား။','ANC/LR'],
+  ['ปวดศีรษะมากหรือตาพร่ามัวไหม','ခေါင်းအလွန်ကိုက်ခြင်း သို့မဟုတ် မျက်စိမှုန်ခြင်း ရှိပါသလား။','Preeclampsia'],
+  ['เราจะวัดความดันโลหิต','ကျွန်ုပ်တို့ သွေးပေါင်ချိန် တိုင်းပါမည်။','Vital signs'],
+  ['เราจะตรวจปัสสาวะ','ကျွန်ုပ်တို့ ဆီးစစ်ပါမည်။','ANC'],
+  ['กรุณานอนตะแคงซ้าย','ကျေးဇူးပြု၍ ဘယ်ဘက်လှည့်အိပ်ပါ။','Fetal distress'],
+  ['กรุณาหายใจลึก ๆ','ကျေးဇူးပြု၍ အသက်ကို နက်နက်ရှူပါ။','ระหว่างคลอด'],
+  ['ถ้ามีอาการผิดปกติให้บอกทันที','မူမမှန်သော လက္ခဏာရှိပါက ချက်ချင်းပြောပါ။','ทั่วไป'],
+  ['ต้องส่งต่อไปโรงพยาบาลที่มีศักยภาพสูงกว่า','ပိုမိုအဆင့်မြင့်သော ဆေးရုံသို့ ပို့ဆောင်ရန် လိုအပ်ပါသည်။','Refer'],
+  ['ท่านเข้าใจคำแนะนำหรือไม่','ညွှန်ကြားချက်များကို နားလည်ပါသလား။','Teach back'],
+  ['กรุณามาตามนัดครั้งต่อไป','နောက်ချိန်းဆိုသည့်နေ့တွင် ကျေးဇူးပြု၍ လာပါ။','นัดหมาย'],
+  ['หากมีอาการอันตรายให้มาโรงพยาบาลทันที','အန္တရာယ်လက္ခဏာရှိပါက ဆေးရုံသို့ ချက်ချင်းလာပါ။','Danger signs'],
+  ['คุณต้องการล่ามไหม','ဘာသာပြန်သူ လိုအပ်ပါသလား။','Communication'],
+  ['ข้อมูลของท่านจะถูกเก็บเป็นความลับ','သင့်အချက်အလက်များကို လျှို့ဝှက်ထားပါမည်။','Privacy'],
+  ['ขออนุญาตตรวจครรภ์','ကိုယ်ဝန်စစ်ဆေးရန် ခွင့်ပြုပါ။','Consent'],
+  ['ขออนุญาตตรวจภายใน','အတွင်းပိုင်းစစ်ဆေးရန် ခွင့်ပြုပါ။','Consent'],
+  ['หากไม่ต้องการ สามารถบอกเจ้าหน้าที่ได้','မလိုလားပါက ဝန်ထမ်းအား ပြောနိုင်ပါသည်။','Rights']
+];
+
+const satQuestions = [
+  ['ความสะดวกในการรับบริการ','ဝန်ဆောင်မှုရယူရာတွင် အဆင်ပြေမှု'],
+  ['เจ้าหน้าที่อธิบายเข้าใจง่าย','ဝန်ထမ်းများက နားလည်လွယ်အောင် ရှင်းပြမှု'],
+  ['ได้รับความเป็นส่วนตัวและการเคารพ','ကိုယ်ရေးကိုယ်တာလုံခြုံမှုနှင့် လေးစားမှု ရရှိမှု'],
+  ['ความเข้าใจเรื่องอาการอันตราย/การดูแลตนเอง','အန္တရာယ်လက္ခဏာများ/ကိုယ်တိုင်စောင့်ရှောက်မှုကို နားလည်မှု'],
+  ['ความพึงพอใจโดยรวม','စုစုပေါင်း ကျေနပ်မှု']
+];
+
+function showTab(tab){
+  document.querySelectorAll('.tab-section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(tab).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('tab-active'));
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('tab-active');
+  if(tab==='handouts') renderHandout();
+  if(tab==='phrases') renderPhrases();
+  if(tab==='counseling') renderCounseling();
+  if(tab==='satisfaction') renderSatisfaction();
+  if(tab==='complaints') renderComplaints();
+  if(tab==='appointment') renderAppointment();
+}
+
+function init(){
+  loadAll();
+  document.getElementById('s_date').value = today;
+  document.getElementById('p_date').value = today;
+  document.getElementById('a_date').value = today;
+  handouts.forEach(h=>{
+    let opt = document.createElement('option'); opt.value=h.id; opt.textContent=`${h.titleTH} / ${h.titleMY}`; document.getElementById('handoutSelect').appendChild(opt);
+    let opt2 = document.createElement('option'); opt2.value=h.titleTH; opt2.textContent=h.titleTH; document.getElementById('c_topic').appendChild(opt2);
+  });
+  renderSatQuestions(); renderDashboard(); renderHandout(); renderPhrases(); renderCounseling(); renderSatisfaction(); renderComplaints(); renderAppointment();
+}
+
+function syncSettingsFromInputs(){
+  ['hospitalName','province','unitName','ownerName','footerText'].forEach(id=>{
+    const el=document.getElementById(id); if(el) state.settings[id]=el.value;
+  });
+}
+function syncInputsFromSettings(){
+  ['hospitalName','province','unitName','ownerName','footerText'].forEach(id=>{
+    const el=document.getElementById(id); if(el && state.settings[id]!==undefined) el.value=state.settings[id];
+  });
+}
+function saveAll(){ syncSettingsFromInputs(); localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); Swal.fire({icon:'success',title:'บันทึกแล้ว',timer:900,showConfirmButton:false}); renderDashboard(); }
+function loadAll(){ const raw=localStorage.getItem(STORAGE_KEY); if(raw){ try{ state={...state,...JSON.parse(raw)}; }catch(e){} } syncInputsFromSettings(); }
+
+function renderDashboard(){
+  document.getElementById('dashCounseling').textContent = state.counseling.length;
+  const scores = state.satisfaction.map(s=>Number(s.avg)).filter(x=>!isNaN(x));
+  document.getElementById('dashSat').textContent = scores.length ? (scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(2) : '-';
+  document.getElementById('dashOpen').textContent = state.complaints.filter(c=>c.status!=='Closed').length;
+}
+
+function renderHandout(){
+  const id = document.getElementById('handoutSelect').value || handouts[0].id;
+  const h = handouts.find(x=>x.id===id) || handouts[0];
+  const rows = h.points.map((p,i)=>`<tr><td class="p-3 border align-top w-10">${i+1}</td><td class="p-3 border">${p[0]}</td><td class="p-3 border myanmar">${p[1]}</td></tr>`).join('');
+  document.getElementById('handoutPreview').innerHTML = `
+    <div class="border-2 border-slate-800 p-5 rounded-xl">
+      <div class="text-center border-b pb-3 mb-4">
+        <div class="text-sm">${esc(state.settings.hospitalName)} ${esc(state.settings.province)}</div>
+        <h2 class="text-2xl font-bold">${h.titleTH}</h2>
+        <h3 class="text-xl font-bold myanmar">${h.titleMY}</h3>
+        <div class="mt-2 badge bg-blue-100 text-blue-800">${h.unit}</div>
+      </div>
+      <table class="w-full border text-sm md:text-base"><thead class="bg-slate-100"><tr><th class="p-3 border">#</th><th class="p-3 border">ภาษาไทย</th><th class="p-3 border myanmar">မြန်မာဘာသာ</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="mt-5 grid md:grid-cols-2 gap-4">
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl"><b>คำแนะนำ:</b><br>${h.adviceTH}</div>
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl myanmar"><b>အကြံပြုချက်:</b><br>${h.adviceMY}</div>
+      </div>
+      <div class="mt-5 text-xs text-slate-500 border-t pt-3">${esc(state.settings.footerText)} | วันที่พิมพ์ ${today}</div>
+    </div>`;
+}
+
+function renderPhrases(){
+  const q = (document.getElementById('phraseSearch').value||'').toLowerCase();
+  const list = phrases.filter(p=>p.join(' ').toLowerCase().includes(q));
+  document.getElementById('phraseList').innerHTML = list.map(p=>`
+    <div class="bg-white rounded-2xl shadow p-4">
+      <div class="badge bg-slate-100 text-slate-700 mb-2">${p[2]}</div>
+      <div class="font-semibold text-slate-900">${p[0]}</div>
+      <div class="myanmar text-lg mt-2 text-blue-800">${p[1]}</div>
+      <button onclick="copyText('${encodeURIComponent(p[1])}')" class="mt-3 text-sm px-3 py-1 rounded-lg bg-blue-50 text-blue-700 no-print">คัดลอกภาษาพม่า</button>
+    </div>`).join('');
+}
+function copyText(t){ navigator.clipboard.writeText(decodeURIComponent(t)); Swal.fire({icon:'success',title:'คัดลอกแล้ว',timer:800,showConfirmButton:false}); }
+
+function addCounseling(){
+  const row = { id:uid(), date:today, hn:v('c_hn'), name:v('c_name'), unit:v('c_unit'), topic:v('c_topic'), detail:v('c_detail'), method:v('c_method'), staff:v('c_staff'), eval:v('c_eval') };
+  if(!row.hn && !row.name) return Swal.fire('กรุณากรอก HN หรือชื่อผู้รับบริการ');
+  state.counseling.unshift(row); saveSilent(); renderCounseling(); renderDashboard(); clearIds(['c_hn','c_name','c_detail','c_staff','c_eval']);
+}
+function renderCounseling(){
+  const head='<tr class="bg-slate-100"><th class="p-2 border">วันที่</th><th class="p-2 border">HN</th><th class="p-2 border">ชื่อ</th><th class="p-2 border">หน่วย</th><th class="p-2 border">หัวข้อ</th><th class="p-2 border">วิธีสื่อสาร</th><th class="p-2 border">ผู้ให้คำแนะนำ</th><th class="p-2 border no-print">ลบ</th></tr>';
+  const body=state.counseling.map(r=>`<tr><td class="p-2 border">${r.date}</td><td class="p-2 border">${esc(r.hn)}</td><td class="p-2 border">${esc(r.name)}</td><td class="p-2 border">${r.unit}</td><td class="p-2 border">${esc(r.topic)}</td><td class="p-2 border">${esc(r.method)}</td><td class="p-2 border">${esc(r.staff)}</td><td class="p-2 border no-print"><button class="text-rose-600" onclick="delItem('counseling','${r.id}')">ลบ</button></td></tr>`).join('');
+  document.getElementById('counselingTable').innerHTML = head+body;
+}
+
+function renderSatQuestions(){
+  document.getElementById('satQuestions').innerHTML = satQuestions.map((q,i)=>`
+    <div class="p-3 border rounded-xl">
+      <div class="font-semibold">${i+1}. ${q[0]}</div><div class="myanmar text-blue-800">${q[1]}</div>
+      <select id="s_q${i}" class="mt-2 w-full border rounded-xl px-3 py-2"><option value="5">5 ดีมาก / အလွန်ကောင်း</option><option value="4">4 ดี / ကောင်း</option><option value="3">3 ปานกลาง / သင့်တင့်</option><option value="2">2 ควรปรับปรุง / ပြင်ဆင်ရန်လို</option><option value="1">1 ไม่พึงพอใจ / မကျေနပ်</option></select>
+    </div>`).join('');
+}
+function addSatisfaction(){
+  const scores=satQuestions.map((_,i)=>Number(v('s_q'+i))); const avg=scores.reduce((a,b)=>a+b,0)/scores.length;
+  const row={id:uid(),date:v('s_date'),unit:v('s_unit'),lang:v('s_lang'),scores,avg:avg.toFixed(2),comment:v('s_comment')};
+  state.satisfaction.unshift(row); saveSilent(); renderSatisfaction(); renderDashboard(); document.getElementById('s_comment').value='';
+}
+function renderSatisfaction(){
+  const scores=state.satisfaction.map(s=>Number(s.avg)); const avg=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length):0;
+  document.getElementById('satCount').textContent=state.satisfaction.length;
+  document.getElementById('satAvg').textContent=scores.length?avg.toFixed(2):'-';
+  document.getElementById('satGood').textContent=scores.length?((scores.filter(x=>x>=4).length/scores.length*100).toFixed(1)+'%'):'-';
+  const head='<tr class="bg-slate-100"><th class="p-2 border">วันที่</th><th class="p-2 border">หน่วย</th><th class="p-2 border">ภาษา</th><th class="p-2 border">เฉลี่ย</th><th class="p-2 border">ข้อเสนอแนะ</th><th class="p-2 border no-print">ลบ</th></tr>';
+  const body=state.satisfaction.map(r=>`<tr><td class="p-2 border">${r.date}</td><td class="p-2 border">${r.unit}</td><td class="p-2 border">${r.lang}</td><td class="p-2 border font-bold">${r.avg}</td><td class="p-2 border">${esc(r.comment)}</td><td class="p-2 border no-print"><button class="text-rose-600" onclick="delItem('satisfaction','${r.id}')">ลบ</button></td></tr>`).join('');
+  document.getElementById('satTable').innerHTML=head+body;
+}
+
+function addComplaint(){
+  const row={id:uid(),date:v('p_date'),type:v('p_type'),unit:v('p_unit'),detail:v('p_detail'),priority:v('p_priority'),owner:v('p_owner'),due:v('p_due'),status:v('p_status'),action:v('p_action')};
+  if(!row.detail) return Swal.fire('กรุณากรอกรายละเอียด');
+  state.complaints.unshift(row); saveSilent(); renderComplaints(); renderDashboard(); clearIds(['p_detail','p_owner','p_action']);
+}
+function renderComplaints(){
+  const head='<tr class="bg-slate-100"><th class="p-2 border">วันที่</th><th class="p-2 border">ประเภท</th><th class="p-2 border">หน่วย</th><th class="p-2 border">รายละเอียด</th><th class="p-2 border">Priority</th><th class="p-2 border">Owner</th><th class="p-2 border">Due</th><th class="p-2 border">Status</th><th class="p-2 border no-print">ลบ</th></tr>';
+  const body=state.complaints.map(r=>`<tr><td class="p-2 border">${r.date}</td><td class="p-2 border">${r.type}</td><td class="p-2 border">${r.unit}</td><td class="p-2 border">${esc(r.detail)}</td><td class="p-2 border">${badgePriority(r.priority)}</td><td class="p-2 border">${esc(r.owner)}</td><td class="p-2 border">${r.due}</td><td class="p-2 border">${r.status}</td><td class="p-2 border no-print"><button class="text-rose-600" onclick="delItem('complaints','${r.id}')">ลบ</button></td></tr>`).join('');
+  document.getElementById('complaintTable').innerHTML=head+body;
+}
+function badgePriority(p){ const cls={Low:'bg-slate-100 text-slate-700',Medium:'bg-amber-100 text-amber-800',High:'bg-orange-100 text-orange-800',Critical:'bg-rose-100 text-rose-800'}[p]||'bg-slate-100'; return `<span class="badge ${cls}">${p}</span>`; }
+
+function renderAppointment(){
+  const name=v('a_name')||'................................'; const hn=v('a_hn')||'................'; const unit=v('a_unit')||'ANC'; const date=v('a_date')||'................'; const time=v('a_time')||'................'; const note=v('a_note')||'-';
+  document.getElementById('appointmentPreview').innerHTML = `
+    <div class="border-2 border-slate-800 rounded-xl p-6">
+      <div class="text-center border-b pb-3 mb-4">
+        <div>${esc(state.settings.hospitalName)} ${esc(state.settings.province)}</div>
+        <h2 class="text-2xl font-bold">ใบนัดและคำแนะนำ</h2>
+        <h3 class="text-xl font-bold myanmar">ချိန်းဆိုစာနှင့် အကြံပြုချက်များ</h3>
+      </div>
+      <div class="grid md:grid-cols-2 gap-3 text-lg">
+        <div><b>ชื่อ:</b> ${esc(name)}</div><div><b>HN:</b> ${esc(hn)}</div>
+        <div><b>หน่วยงาน:</b> ${unit}</div><div><b>วัน/เวลา:</b> ${date} ${time}</div>
+      </div>
+      <div class="mt-5 grid md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-xl border bg-slate-50"><b>คำแนะนำภาษาไทย</b><ol class="list-decimal pl-5 mt-2 space-y-1"><li>กรุณามาตามวันและเวลานัด</li><li>นำสมุดฝากครรภ์/เอกสารสำคัญมาด้วยทุกครั้ง</li><li>หากมีเลือดออก น้ำเดิน ปวดศีรษะมาก ตาพร่ามัว ลูกดิ้นน้อย หรืออาการผิดปกติ ให้มาโรงพยาบาลทันที</li><li>หากมาไม่ได้ กรุณาโทรแจ้งหน่วยงาน</li></ol></div>
+        <div class="p-4 rounded-xl border bg-slate-50 myanmar"><b>မြန်မာဘာသာ အကြံပြုချက်</b><ol class="list-decimal pl-5 mt-2 space-y-1"><li>ချိန်းဆိုသည့်နေ့နှင့်အချိန်တွင် လာရောက်ပါ။</li><li>ကိုယ်ဝန်ဆောင်စာအုပ်/အရေးကြီးစာရွက်စာတမ်းများကို ယူလာပါ။</li><li>သွေးဆင်းခြင်း၊ ရေယိုခြင်း၊ ခေါင်းအလွန်ကိုက်ခြင်း၊ မျက်စိမှုန်ခြင်း၊ ကလေးလှုပ်ရှားမှုနည်းခြင်း သို့မဟုတ် မူမမှန်သော လက္ခဏာရှိပါက ဆေးရုံသို့ ချက်ချင်းလာပါ။</li><li>မလာနိုင်ပါက ဖုန်းဆက်အကြောင်းကြားပါ။</li></ol></div>
+      </div>
+      <div class="mt-4"><b>หมายเหตุ:</b> ${esc(note)}</div>
+      <div class="mt-5 text-xs text-slate-500 border-t pt-3">${esc(state.settings.footerText)} | วันที่พิมพ์ ${today}</div>
+    </div>`;
+}
+
+function delItem(key,id){ state[key]=state[key].filter(x=>x.id!==id); saveSilent(); renderCounseling(); renderSatisfaction(); renderComplaints(); renderDashboard(); }
+function saveSilent(){ syncSettingsFromInputs(); localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function exportJSON(){ syncSettingsFromInputs(); const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); download(blob,`ob_patient_edu_myanmar_${today}.json`); }
+function importJSON(e){ const file=e.target.files[0]; if(!file) return; const r=new FileReader(); r.onload=()=>{ try{ state={...state,...JSON.parse(r.result)}; saveSilent(); syncInputsFromSettings(); init(); Swal.fire('Import สำเร็จ'); }catch(err){ Swal.fire('ไฟล์ไม่ถูกต้อง'); } }; r.readAsText(file); }
+function exportCSV(key){
+  const rows=state[key]||[]; if(!rows.length) return Swal.fire('ไม่มีข้อมูล');
+  const headers=Object.keys(rows[0]); const csv=[headers.join(',')].concat(rows.map(r=>headers.map(h=>`"${String(Array.isArray(r[h])?r[h].join('|'):r[h]??'').replace(/"/g,'""')}"`).join(','))).join('\n');
+  download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),`${key}_${today}.csv`);
+}
+function download(blob,filename){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); URL.revokeObjectURL(a.href); }
+function v(id){ return (document.getElementById(id)?.value||'').trim(); }
+function clearIds(ids){ ids.forEach(id=>{const el=document.getElementById(id); if(el) el.value='';}); }
+function uid(){ return 'id'+Date.now()+Math.random().toString(36).slice(2,8); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+
+function printHtml(html){
+  syncSettingsFromInputs();
+  const root = document.getElementById('printRoot');
+  if(!root) return window.print();
+  root.innerHTML = `<div class="print-page">${html}</div>`;
+  window.print();
+}
+function printHandout(){
+  renderHandout();
+  const html = document.getElementById('handoutPreview')?.innerHTML || '';
+  if(!html.trim()) return Swal.fire('ยังไม่มีเอกสารสำหรับพิมพ์');
+  printHtml(html);
+}
+function printAppointment(){
+  renderAppointment();
+  const html = document.getElementById('appointmentPreview')?.innerHTML || '';
+  if(!html.trim()) return Swal.fire('ยังไม่มีใบนัดสำหรับพิมพ์');
+  printHtml(html);
+}
+function printCurrentDocument(){
+  const active = document.querySelector('.tab-section:not(.hidden)')?.id || 'dashboard';
+  if(active === 'handouts') return printHandout();
+  if(active === 'appointment') return printAppointment();
+  const source = document.getElementById(active);
+  if(!source) return window.print();
+  const clone = source.cloneNode(true);
+  clone.querySelectorAll('.no-print').forEach(el => el.remove());
+  printHtml(clone.innerHTML);
+}
+window.addEventListener('afterprint', ()=>{
+  const root = document.getElementById('printRoot');
+  if(root) root.innerHTML = '';
+});
+
+window.addEventListener('load', init);
+window.addEventListener('beforeunload', saveSilent);
+</script>
+</body>
+</html>
